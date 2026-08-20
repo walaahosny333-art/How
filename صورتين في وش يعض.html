@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+
+    <title>صورتان إلى PDF أفقي</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, Tahoma, sans-serif;
+            background: #eeeeee;
+            color: #222;
+        }
+
+        /* =========================
+           لوحة التحكم
+        ========================= */
+
+        .controls {
+            width: 100%;
+            padding: 20px;
+            background: #ffffff;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+        }
+
+        .controls h1 {
+            margin: 0 0 15px;
+            font-size: 22px;
+        }
+
+        .file-area {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .file-label {
+            display: inline-block;
+            padding: 12px 20px;
+            background: #222;
+            color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .file-label:hover {
+            opacity: 0.85;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        button {
+            border: none;
+            padding: 12px 22px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            margin: 4px;
+        }
+
+        .print-btn {
+            background: #007bff;
+            color: white;
+        }
+
+        .clear-btn {
+            background: #dc3545;
+            color: white;
+        }
+
+        .info {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        /* =========================
+           معاينة صفحة A4
+        ========================= */
+
+        .preview-container {
+            padding: 25px;
+            display: flex;
+            justify-content: center;
+        }
+
+        /*
+            A4 أفقي
+            297mm × 210mm
+        */
+
+        .page {
+            width: 297mm;
+            height: 210mm;
+
+            background: #ffffff;
+
+            display: flex;
+            flex-direction: row;
+
+            gap: 0;
+
+            padding: 0;
+            margin: 0 auto;
+
+            overflow: hidden;
+
+            box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+        }
+
+        /* =========================
+           كل صورة نصف الصفحة
+        ========================= */
+
+        .image-box {
+            width: 50%;
+            height: 100%;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            overflow: hidden;
+
+            background: #ffffff;
+        }
+
+        .image-box:first-child {
+            border-left: 1px solid #ddd;
+        }
+
+        .image-box img {
+            width: 100%;
+            height: 100%;
+
+            object-fit: contain;
+
+            display: block;
+        }
+
+        /* رسالة عدم وجود صورة */
+
+        .placeholder {
+            width: 100%;
+            height: 100%;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            color: #999;
+            font-size: 18px;
+            text-align: center;
+        }
+
+        /* =========================
+           الطباعة و PDF
+        ========================= */
+
+        @page {
+            size: A4 landscape;
+            margin: 0;
+        }
+
+        @media print {
+
+            html,
+            body {
+                width: 297mm;
+                height: 210mm;
+                margin: 0;
+                padding: 0;
+                background: white;
+            }
+
+            .controls {
+                display: none !important;
+            }
+
+            .preview-container {
+                padding: 0;
+                margin: 0;
+            }
+
+            .page {
+                width: 297mm;
+                height: 210mm;
+
+                margin: 0;
+                padding: 0;
+
+                box-shadow: none;
+
+                page-break-after: always;
+            }
+
+            .image-box {
+                width: 50%;
+                height: 210mm;
+            }
+
+            .image-box img {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+        }
+
+        /* =========================
+           الهاتف
+        ========================= */
+
+        @media screen and (max-width: 900px) {
+
+            .preview-container {
+                padding: 15px;
+                overflow: auto;
+            }
+
+            .page {
+                transform-origin: top center;
+
+                /*
+                  المعاينة فقط على الهاتف
+                */
+                width: 297mm;
+                height: 210mm;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- =========================
+         لوحة التحكم
+    ========================= -->
+
+    <div class="controls">
+
+        <h1>
+            📄 تحويل صورتين إلى PDF أفقي
+        </h1>
+
+        <div class="file-area">
+
+            <!-- اختيار الصورة الأولى -->
+            <label class="file-label">
+                📷 اختيار الصورة الأولى
+                <input
+                    type="file"
+                    id="image1Input"
+                    accept="image/*">
+            </label>
+
+            <!-- اختيار الصورة الثانية -->
+            <label class="file-label">
+                📷 اختيار الصورة الثانية
+                <input
+                    type="file"
+                    id="image2Input"
+                    accept="image/*">
+            </label>
+
+        </div>
+
+        <div>
+
+            <button
+                class="print-btn"
+                onclick="printPDF()">
+                🖨️ حفظ PDF
+            </button>
+
+            <button
+                class="clear-btn"
+                onclick="clearImages()">
+                🗑️ حذف الصور
+            </button>
+
+        </div>
+
+        <div class="info" id="status">
+            اختر صورتين للبدء
+        </div>
+
+    </div>
+
+
+    <!-- =========================
+         معاينة الصفحة
+    ========================= -->
+
+    <div class="preview-container">
+
+        <div class="page" id="pdfPage">
+
+            <!-- الصورة الأولى -->
+
+            <div class="image-box">
+
+                <div
+                    class="placeholder"
+                    id="placeholder1">
+
+                    الصورة الأولى
+
+                </div>
+
+                <img
+                    id="image1"
+                    style="display:none;"
+                    alt="الصورة الأولى">
+
+            </div>
+
+
+            <!-- الصورة الثانية -->
+
+            <div class="image-box">
+
+                <div
+                    class="placeholder"
+                    id="placeholder2">
+
+                    الصورة الثانية
+
+                </div>
+
+                <img
+                    id="image2"
+                    style="display:none;"
+                    alt="الصورة الثانية">
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <script>
+
+        /*
+        ==========================================
+        متغيرات الصور
+        ==========================================
+        */
+
+        let image1URL = null;
+        let image2URL = null;
+
+
+        /*
+        ==========================================
+        اختيار الصورة الأولى
+        ==========================================
+        */
+
+        document
+            .getElementById("image1Input")
+            .addEventListener("change", function(event) {
+
+                const file = event.target.files[0];
+
+                if (!file) {
+                    return;
+                }
+
+                if (!file.type.startsWith("image/")) {
+                    alert("من فضلك اختر ملف صورة صحيح");
+                    return;
+                }
+
+                image1URL = URL.createObjectURL(file);
+
+                const img =
+                    document.getElementById("image1");
+
+                const placeholder =
+                    document.getElementById("placeholder1");
+
+                img.src = image1URL;
+
+                img.style.display = "block";
+
+                placeholder.style.display = "none";
+
+                updateStatus();
+            });
+
+
+        /*
+        ==========================================
+        اختيار الصورة الثانية
+        ==========================================
+        */
+
+        document
+            .getElementById("image2Input")
+            .addEventListener("change", function(event) {
+
+                const file = event.target.files[0];
+
+                if (!file) {
+                    return;
+                }
+
+                if (!file.type.startsWith("image/")) {
+                    alert("من فضلك اختر ملف صورة صحيح");
+                    return;
+                }
+
+                image2URL = URL.createObjectURL(file);
+
+                const img =
+                    document.getElementById("image2");
+
+                const placeholder =
+                    document.getElementById("placeholder2");
+
+                img.src = image2URL;
+
+                img.style.display = "block";
+
+                placeholder.style.display = "none";
+
+                updateStatus();
+            });
+
+
+        /*
+        ==========================================
+        تحديث الحالة
+        ==========================================
+        */
+
+        function updateStatus() {
+
+            const status =
+                document.getElementById("status");
+
+            if (image1URL && image2URL) {
+
+                status.innerHTML =
+                    "✅ تم اختيار الصورتين — الصفحة جاهزة للحفظ كـ PDF";
+
+            } else if (image1URL) {
+
+                status.innerHTML =
+                    "✅ تم اختيار الصورة الأولى — اختر الصورة الثانية";
+
+            } else if (image2URL) {
+
+                status.innerHTML =
+                    "✅ تم اختيار الصورة الثانية — اختر الصورة الأولى";
+
+            } else {
+
+                status.innerHTML =
+                    "اختر صورتين للبدء";
+
+            }
+        }
+
+
+        /*
+        ==========================================
+        حفظ PDF
+        ==========================================
+        */
+
+        function printPDF() {
+
+            if (!image1URL || !image2URL) {
+
+                alert(
+                    "من فضلك اختر الصورتين أولاً"
+                );
+
+                return;
+            }
+
+            /*
+              فتح نافذة الطباعة
+              ومن الهاتف اختر:
+              Save as PDF
+            */
+
+            window.print();
+        }
+
+
+        /*
+        ==========================================
+        حذف الصور
+        ==========================================
+        */
+
+        function clearImages() {
+
+            image1URL = null;
+            image2URL = null;
+
+
+            const img1 =
+                document.getElementById("image1");
+
+            const img2 =
+                document.getElementById("image2");
+
+
+            const placeholder1 =
+                document.getElementById("placeholder1");
+
+            const placeholder2 =
+                document.getElementById("placeholder2");
+
+
+            img1.src = "";
+            img2.src = "";
+
+
+            img1.style.display = "none";
+            img2.style.display = "none";
+
+
+            placeholder1.style.display = "flex";
+            placeholder2.style.display = "flex";
+
+
+            document.getElementById("image1Input").value = "";
+            document.getElementById("image2Input").value = "";
+
+
+            updateStatus();
+        }
+
+    </script>
+
+</body>
+
+</html>
+
+طريقة الاستخدام على الهاتف
+
+1. احفظ الكود باسم:
+   "index.html"
+2. افتحه في متصفح Chrome أو أي متصفح يدعم HTML.
+3. اضغط اختيار الصورة الأولى.
+4. اختر الصورة من الهاتف.
+5. اضغط اختيار الصورة الثانية.
+6. ستظهر الصورتان جنبًا إلى جنب.
+7. اضغط 🖨️ حفظ PDF.
+8. من نافذة الطباعة اختر Save as PDF / حفظ كملف PDF.
+9. تأكد أن حجم الورق A4 والاتجاه أفقي (Landscape).
+
+مهم: الكود يحافظ على أبعاد الصور باستخدام "object-fit: contain"، لذلك لن يتم قص أي جزء من الصور.
